@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Agri-Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-green: #2E7D32; /* Deep, natural green */
+            --secondary-green: #A5D6A7; /* Light sage green */
+            --primary-blue: #0277BD; /* Deep, clean blue */
+            --secondary-blue: #B3E5FC; /* Light sky blue */
+            --neutral-bg: #F5F7FA;
+            --glass-bg: rgba(255, 255, 255, 0.6);
+            --border-color: rgba(200, 200, 200, 0.3);
+            --text-dark: #1C2B33;
+            --text-light: #5A7184;
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background: var(--neutral-bg);
+            background-image: linear-gradient(to top, #cfd9df 0%, #e2ebf0 100%);
+            min-height: 100vh;
+            color: var(--text-dark);
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 25px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: var(--text-light);
+            font-size: 1.15rem;
+        }
+
+        .dashboard-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 40px;
+            gap: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            padding: 15px 30px;
+            border: none;
+            background: none;
+            color: var(--text-light);
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab-btn.active {
+            color: var(--text-dark);
+            transform: translateY(-2px);
+        }
+
+        .tab-btn.aqi-btn.active { border-color: var(--primary-blue); }
+        .tab-btn.crop-btn.active { border-color: var(--primary-green); }
+
+        .dashboard {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            position: relative; /* Needed for background overlay */
+            border-radius: 20px;
+            overflow: hidden; /* Important for containing the pseudo-element */
+            padding: 30px;
+            box-shadow: var(--shadow);
+        }
+
+        .dashboard::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-size: cover;
+            background-position: center;
+            z-index: -2; /* Behind the overlay */
+        }
+        
+        .dashboard::after { /* The overlay */
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(245, 247, 250, 0.9));
+            z-index: -1; /* Behind content, on top of image */
+        }
+
+        /* --- Specific Background Images --- */
+        .aqi-dashboard::before {
+            background-image: url('https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/d596408b-8dc7-4879-ba96-9568f3732149.png');
+        }
+
+        .crop-dashboard::before {
+            background-image: url('https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/7033ca12-e058-48ad-b80b-3fcdb3eb3c8c.png');
+        }
+
+
+        .dashboard.active {
+            display: block;
+            opacity: 1;
+        }
+        
+        .dashboard-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .dashboard-header h2 {
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+        }
+        
+        .aqi-dashboard .dashboard-header h2 { color: var(--primary-blue); }
+        .crop-dashboard .dashboard-header h2 { color: var(--primary-green); }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            animation: fadeIn 0.5s ease-out forwards;
+            opacity: 0;
+        }
+        
+        .dashboard.active .card:nth-child(1) { animation-delay: 0.1s; }
+        .dashboard.active .card:nth-child(2) { animation-delay: 0.2s; }
+        .dashboard.active .card:nth-child(3) { animation-delay: 0.3s; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 36px rgba(31, 38, 135, 0.15);
+        }
+        
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .aqi-card .card-icon { background: linear-gradient(135deg, var(--secondary-blue), var(--primary-blue)); }
+        .crop-card .card-icon { background: linear-gradient(135deg, var(--secondary-green), var(--primary-green)); }
+        
+        .card-icon svg {
+            width: 28px;
+            height: 28px;
+            fill: white;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+        
+        .card-content { text-align: right; }
+        .card-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .aqi-card .card-value { color: var(--primary-blue); }
+        .crop-card .card-value { color: var(--primary-green); }
+
+        .card-subtitle {
+            font-size: 0.9rem;
+            color: var(--text-light);
+        }
+        
+        /* Gauge Component */
+        .gauge-container {
+            width: 180px;
+            height: 180px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+        
+        .gauge-circle {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(var(--gauge-color) calc(var(--value) * 1%), #e0e0e0 0);
+            transition: background 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gauge-inner {
+            width: 80%;
+            height: 80%;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .gauge-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+
+        .gauge-label {
+            font-size: 1rem;
+            color: var(--text-light);
+        }
+
+        .chart-container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+
+        .chart-title {
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 1.4rem;
+            font-weight: 600;
+        }
+        
+        .prediction-section {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+            text-align: center;
+            margin-top: 30px;
+        }
+
+        .prediction-result {
+            font-size: 1.6rem;
+            font-weight: 600;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 15px;
+        }
+
+        .aqi-prediction { background: var(--secondary-blue); color: var(--primary-blue); }
+        .crop-prediction { background: var(--secondary-green); color: var(--primary-green); }
+
+        .action-btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            color: white;
+        }
+
+        .aqi-action { background: var(--primary-blue); }
+        .crop-action { background: var(--primary-green); }
+
+        .action-btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+        }
+        
+        @media (max-width: 768px) {
+            header h1 { font-size: 2.2rem; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌱 Advanced Agri-Analytics</h1>
+            <p>Harnessing real-time data for a sustainable farming future</p>
+        </header>
+
+        <div class="dashboard-tabs">
+            <button class="tab-btn aqi-btn active" onclick="showDashboard('aqi')">Air Quality Insights</button>
+            <button class="tab-btn crop-btn" onclick="showDashboard('crop')">Crop Health & Yield</button>
+        </div>
+
+        <div id="aqi-dashboard" class="dashboard aqi-dashboard active">
+            <div class="dashboard-header">
+                <h2>Atmospheric Analysis</h2>
+                <p>Monitoring air purity for optimal crop growth and environmental health</p>
+            </div>
+            
+            <div class="dashboard-grid">
+                <div class="card aqi-card">
+                    <div class="gauge-container" id="aqiGauge" data-value="42">
+                        <div class="gauge-circle">
+                            <div class="gauge-inner">
+                                <div class="gauge-value">42</div>
+                                <div class="gauge-label">AQI</div>
+                            </div>
+                        </div>
+                    </div>
+                     <p style="text-align:center; color: var(--text-light);">Air quality is currently <strong>Good</strong>.</p>
+                </div>
+
+                <div class="card aqi-card">
+                    <div class="card-header">
+                        <div class="card-icon">
+                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21.5,16H19.25V13.75a.75.75,0,0,0-1.5,0V16H15.5a.75.75,0,0,0,0,1.5h2.25v2.25a.75.75,0,0,0,1.5,0V17.5H21.5a.75.75,0,0,0,0-1.5ZM9.75,12.5a.75.75,0,0,0,1.5,0V3.75a.75.75,0,0,0-1.5,0Zm-3,3a.75.75,0,0,0,1.5,0V8.75a.75.75,0,0,0-1.5,0ZM4.5,11a.75.75,0,0,0,1.5,0V9.75a.75.75,0,0,0-1.5,0Zm12-3a.75.75,0,0,0-1.5,0v4.75a.75.75,0,0,0,1.5,0Zm3-3.25a.75.75,0,0,0-1.5,0v3a.75.75,0,0,0,1.5,0Z"/></svg>
+                        </div>
+                        <span class="card-title">Particulate Matter (PM2.5)</span>
+                    </div>
+                     <div class="card-content">
+                        <div class="card-value">12 µg/m³</div>
+                        <p class="card-subtitle">Within WHO safe limits</p>
+                    </div>
+                </div>
+
+                <div class="card aqi-card">
+                    <div class="card-header">
+                        <div class="card-icon">
+                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12,8a4,4,0,1,1-4,4A4,4,0,0,1,12,8Zm0-6A1,1,0,0,1,13,3V5a1,1,0,0,1-2,0V3A1,1,0,0,1,12,2ZM19.07,4.93a1,1,0,0,1,1.41,0l1.42,1.41a1,1,0,0,1-1.42,1.42L19.07,6.34A1,1,0,0,1,19.07,4.93ZM22,12a1,1,0,0,1-1,1H19a1,1,0,0,1,0-2h2A1,1,0,0,1,22,12ZM19.07,17.66a1,1,0,0,1,0,1.41l-1.42,1.42a1,1,0,0,1-1.41-1.42l1.41-1.41A1,1,0,0,1,19.07,17.66ZM12,20a1,1,0,0,1,0,2V20a1,1,0,0,1,0,2V20a1,1,0,0,1,0,2v-2a1,1,0,0,1,0-2Zm-7.07.93a1,1,0,0,1-1.41,0L2.11,19.07a1,1,0,0,1,1.42-1.41L4.93,19.07A1,1,0,0,1,4.93,20.93ZM2,12a1,1,0,0,1,1-1H5a1,1,0,0,1,0,2H3A1,1,0,0,1,2,12ZM4.93,6.34A1,1,0,0,1,6.34,4.93L7.76,3.51A1,1,0,0,1,6.34,2.11L4.93,3.51A1,1,0,0,1,4.93,6.34Z"/></svg>
+                        </div>
+                        <span class="card-title">Temperature & Humidity</span>
+                    </div>
+                     <div class="card-content">
+                        <div class="card-value">24°C / 65%</div>
+                        <p class="card-subtitle">Optimal ambient conditions</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">AQI Forecast (Next 7 Days)</div>
+                <canvas id="aqiChart"></canvas>
+            </div>
+            
+            <div class="prediction-section">
+                <h3>Next 24-hour Prediction</h3>
+                <div class="prediction-result aqi-prediction">
+                    Expected AQI: 38-45 (Good)
+                </div>
+                <button class="action-btn aqi-action" onclick="runAqiPrediction()">Refresh Forecast</button>
+                <button class="action-btn aqi-action" onclick="downloadAqiReport()">Download Report</button>
+            </div>
+        </div>
+
+        <div id="crop-dashboard" class="dashboard crop-dashboard">
+             <div class="dashboard-header">
+                <h2>Crop Vitality & Yield Forecast</h2>
+                <p>Analyzing soil and environmental data for precision agriculture</p>
+            </div>
+            
+            <div class="dashboard-grid">
+                 <div class="card crop-card">
+                    <div class="card-header">
+                        <div class="card-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.4,5.1,10.2,9.3,6,9.5l3.2,2.8L8.2,16l4-2.2,4,2.2L15.2,12.3l3.2-2.8-4.2-.2ZM18,17.91,17.4,15l.6-.52a1,1,0,0,0-1-1.74l-1.46.12-1-1.29a1,1,0,0,0-1.6,0l-1,1.29-1.46-.12a1,1,0,0,0-1,1.74l.6.52L9,17.91a1,1,0,0,0,.36,1.36l1.2,1,1,1.62a1,1,0,0,0,1.72,0l1-1.62,1.2-1A1,1,0,0,0,18,17.91ZM20,3H4A1,1,0,0,0,3,4V20a1,1,0,0,0,1,1H20a1,1,0,0,0,1-1V4A1,1,0,0,0,20,3Z"/></svg>
+                        </div>
+                        <span class="card-title">Soil Health Index</span>
+                    </div>
+                     <div class="card-content">
+                        <div class="card-value">85 / 100</div>
+                        <p class="card-subtitle">Well-nourished soil</p>
+                    </div>
+                </div>
+
+                <div class="card crop-card">
+                    <div class="card-header">
+                        <div class="card-icon">
+                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17,18a4,4,0,0,1-4-4,3.91,3.91,0,0,1,.53-2,3.89,3.89,0,0,1,2-3.35,4,4,0,0,1,4.9,4.9A3.89,3.89,0,0,1,17,18ZM10.5,12a1.5,1.5,0,1,0-1.5-1.5A1.5,1.5,0,0,0,10.5,12Zm-4,6a1.5,1.5,0,1,0-1.5-1.5A1.5,1.5,0,0,0,6.5,18Zm0-12A1.5,1.5,0,1,0,5,4.5,1.5,1.5,0,0,0,6.5,6Zm10-3a1.5,1.5,0,1,0-1.5-1.5A1.5,1.5,0,0,0,16.5,3Z"/></svg>
+                        </div>
+                        <span class="card-title">Soil Moisture</span>
+                    </div>
+                     <div class="card-content">
+                        <div class="card-value">72%</div>
+                        <p class="card-subtitle">Adequate hydration level</p>
+                    </div>
+                </div>
+                
+                 <div class="card crop-card">
+                    <div class="card-header">
+                        <div class="card-icon">
+                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7,11a1,1,0,0,1,1-1H9V8a1,1,0,0,1,2,0v2h1a1,1,0,0,1,0,2H11v1a1,1,0,0,1-2,0V12H8A1,1,0,0,1,7,11ZM21,4H17.82A3,3,0,0,0,12.18,4H3A1,1,0,0,0,2,5V19a1,1,0,0,0,1,1H21a1,1,0,0,0,1-1V5A1,1,0,0,0,21,4ZM14,4a1,1,0,0,1-1,1H11a1,1,0,0,1,0-2h2A1,1,0,0,1,14,4Z"/></svg>
+                        </div>
+                        <span class="card-title">Soil pH Level</span>
+                    </div>
+                     <div class="card-content">
+                        <div class="card-value">6.8 pH</div>
+                        <p class="card-subtitle">Optimal for most crops</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Projected Yield for Key Crops</div>
+                <canvas id="cropChart"></canvas>
+            </div>
+            
+            <div class="prediction-section">
+                <h3>Optimal Crop Recommendation</h3>
+                <div class="prediction-result crop-prediction">
+                    Recommendation: <strong>Corn</strong>. Predicted Yield: 95%
+                </div>
+                <button class="action-btn crop-action" onclick="runCropPrediction()">Run New Analysis</button>
+                <button class="action-btn crop-action" onclick="optimizeIrrigation()">Optimize Irrigation</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update the CSS variable for the gauge based on its data-value
+        function updateGauge() {
+            const gauge = document.getElementById('aqiGauge');
+            const value = gauge.getAttribute('data-value');
+            const gaugeValueElement = gauge.querySelector('.gauge-value');
+            
+            gauge.style.setProperty('--value', value);
+            gaugeValueElement.textContent = value;
+
+            let color = '#2E7D32'; // Good
+            if (value > 50) color = '#FFC107'; // Moderate
+            if (value > 100) color = '#F44336'; // Unhealthy
+            gauge.style.setProperty('--gauge-color', color);
+        }
+        
+        // Initialize charts
+        function initializeCharts() {
+            if (window.aqiChartInstance) window.aqiChartInstance.destroy();
+            if (window.cropChartInstance) window.cropChartInstance.destroy();
+
+            const aqiCtx = document.getElementById('aqiChart').getContext('2d');
+            window.aqiChartInstance = new Chart(aqiCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Predicted AQI Level',
+                        data: [45, 42, 38, 35, 40, 43, 47],
+                        borderColor: '#0277BD',
+                        backgroundColor: 'rgba(2, 119, 189, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: { responsive: true }
+            });
+
+            const cropCtx = document.getElementById('cropChart').getContext('2d');
+            window.cropChartInstance = new Chart(cropCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Wheat', 'Corn', 'Rice', 'Soybean', 'Cotton'],
+                    datasets: [{
+                        label: 'Yield Prediction (%)',
+                        data: [88, 92, 85, 78, 82],
+                        backgroundColor: '#A5D6A7',
+                        borderColor: '#2E7D32',
+                        borderWidth: 2,
+                        borderRadius: 5
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+
+        // Dashboard navigation
+        function showDashboard(dashboardType) {
+            document.querySelectorAll('.dashboard').forEach(dash => dash.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`${dashboardType}-dashboard`).classList.add('active');
+            document.querySelector(`.${dashboardType}-btn`).classList.add('active');
+        }
+
+        // Simulation functions
+        function runAqiPrediction() {
+            const prediction = document.querySelector('.aqi-prediction');
+            prediction.innerHTML = 'Analyzing atmospheric data...';
+            setTimeout(() => {
+                prediction.innerHTML = 'Expected AQI: <strong>36-42 (Good)</strong>';
+            }, 2000);
+        }
+
+        function runCropPrediction() {
+            const prediction = document.querySelector('.crop-prediction');
+            prediction.innerHTML = 'Recalibrating soil sensor data...';
+            setTimeout(() => {
+                prediction.innerHTML = 'Recommendation: <strong>Corn</strong>. Predicted Yield: <strong>95%</strong>';
+            }, 2000);
+        }
+
+        function downloadAqiReport() { alert('Comprehensive AQI report downloaded successfully!'); }
+        function optimizeIrrigation() { alert('Irrigation schedule optimized based on real-time moisture data!'); }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            updateGauge();
+
+            setInterval(() => {
+                const aqiGauge = document.getElementById('aqiGauge');
+                const currentAqi = parseInt(aqiGauge.getAttribute('data-value'));
+                const newAqi = Math.max(20, Math.min(80, currentAqi + Math.round((Math.random() - 0.5) * 4)));
+                aqiGauge.setAttribute('data-value', newAqi);
+                updateGauge();
+            }, 5000);
+        });
+    </script>
+</body>
+</html>
